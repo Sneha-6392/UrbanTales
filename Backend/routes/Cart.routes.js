@@ -4,7 +4,7 @@ import {
   getCart,
   removeFromCart,
   updateQtyInCart
-} from "../controllers/Cart.controller.js";
+} from "../controllers/cart.controller.js";
 
 const router = express.Router();
 

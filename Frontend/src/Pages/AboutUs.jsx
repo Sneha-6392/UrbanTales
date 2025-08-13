@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { HashLoader } from "react-spinners"; 
-import Navbar from "../Components/Navbar"; 
-import Footer from "../Components/Footer"; 
-
+import { HashLoader } from "react-spinners"; // Import HashLoader
+import Navbar from "../Components/Navbar"; // Import Navbar component
+import Footer from "../Components/Footer"; // Import Footer component
 
 const AboutUs = () => {
   const [loading, setLoading] = useState(true);

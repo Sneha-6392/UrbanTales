@@ -7,6 +7,8 @@ import { auth, provider } from '../../utils/firebase';
 import Navbar from '../Components/Navbar';
 import Footer from '../Components/Footer';
 
+const BASE_API_URL = import.meta.env.VITE_BACKEND_API_URL || 'http://localhost:3000';
+
 const Login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -16,13 +18,13 @@ const Login = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            const { data } = await axios.post(`${import.meta.env.VITE_API_URL}/users/login`, {
+            const { data } = await axios.post(`${BASE_API_URL}/api/users/login`, {
                 email,
                 password,
             });
-            console.log("login data ", data);
-
-
+            console.log("login data " , data);
+            
+            
             localStorage.setItem('isLoggedIn', true);
             localStorage.setItem('token', data.token);
             localStorage.setItem('user', JSON.stringify(data.user));
@@ -39,7 +41,7 @@ const Login = () => {
             const result = await signInWithPopup(auth, provider);
             const idToken = await result.user.getIdToken();
 
-            const response = await axios.post(`${import.meta.env.VITE_API_URL}/auth/google-firebase`, {
+            const response = await axios.post(`${BASE_API_URL}/api/auth/google-firebase`, {
                 token: idToken,
             });
 
@@ -95,9 +97,9 @@ const Login = () => {
                                     <input type="checkbox" className="mr-2" />
                                     Keep me logged in
                                 </label>
-                                {/* <a href="#" className="text-sm text-blue-600 hover:underline">
+                                <a href="#" className="text-sm text-blue-600 hover:underline">
                                     Forgot password
-                                </a> */}
+                                </a>
                             </div>
 
                             <button
@@ -110,18 +112,15 @@ const Login = () => {
 
                         <p className="mt-4 text-center text-sm text-gray-600">
                             Don’t have an account?{' '}
-                            <span
-                                onClick={() => navigate('/register')}
-                                className="text-blue-600 hover:underline cursor-pointer"
-                            >
+                            <a href="/register" className="text-blue-600 hover:underline">
                                 Sign up
-                            </span>
+                            </a>
                         </p>
                     </div>
 
                     {/* Right Section: Illustration */}
                     <div className="w-full md:w-1/2 bg-blue-50 flex items-center justify-center p-6 relative">
-
+                        
                         <img
                             src="https://i.pinimg.com/736x/b5/a9/78/b5a9786bab9f1536f9a1e0b6e8d8c594.jpg"
                             alt="Illustration"

@@ -7,6 +7,7 @@ import Footer from '../Components/Footer';
 const SecureCheckout = () => {
   const navigate = useNavigate();
 
+  // State for form inputs and UI logic
   const [selectedPayment, setSelectedPayment] = useState('');
   const [couponCode, setCouponCode] = useState('');
   const [upiId, setUpiId] = useState('');
@@ -25,49 +26,72 @@ const SecureCheckout = () => {
     state: ''
   });
 
+  // Derived state for button enablement and validations
   const isCouponValid = couponCode.trim() !== '';
   const isUpiValid = upiId.trim() !== '';
-  const isAddressComplete = userInfo.name && userInfo.mobile && userInfo.address && userInfo.city && userInfo.pincode && userInfo.state;
+  const isAddressComplete =
+    userInfo.name && userInfo.mobile && userInfo.address && userInfo.city && userInfo.pincode && userInfo.state;
 
-  const isPayButtonEnabled = selectedPayment && (selectedPayment !== 'upi' || (isUpiValid && isUpiVerified)) && isAddressComplete && !isEditingAddress;
+  const isPayButtonEnabled =
+    selectedPayment &&
+    (selectedPayment !== 'upi' || (isUpiValid && isUpiVerified)) &&
+    isAddressComplete &&
+    !isEditingAddress;
 
+  // Simulate initial loading for a better user experience
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 3000);
     return () => clearTimeout(timer);
   }, []);
 
+  // Fetch subtotal from cart and load saved user info on component mount
   useEffect(() => {
     const fetchSubtotal = async () => {
       const storedUser = JSON.parse(localStorage.getItem('user'));
       const userId = storedUser?.id;
+
       if (!userId) {
-        setSubtotal(500);
+        // Fallback or default subtotal if user is not logged in or cart cannot be fetched
+        console.warn('User ID not found in localStorage. Using default subtotal.');
+        setSubtotal(500); // Example default subtotal
         return;
       }
+
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/cart/${userId}`);
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        // Fetch cart data from your backend API
+        const res = await fetch(`http://localhost:3000/api/cart/${userId}`);
+        if (!res.ok) {
+          throw new Error(`HTTP error! status: ${res.status}`);
+        }
         const data = await res.json();
+        // Calculate sum of items based on price and quantity
         const sum = data.items?.reduce((acc, item) => acc + item.price * item.qty, 0) || 0;
         setSubtotal(sum);
       } catch (err) {
         console.error('Failed to fetch cart subtotal:', err);
-        setSubtotal(500);
+        setSubtotal(500); // Fallback to a default subtotal on error
       }
     };
 
     fetchSubtotal();
+
+    // Load saved user info from localStorage if available
     const savedUserInfo = JSON.parse(localStorage.getItem('checkoutUserInfo'));
-    if (savedUserInfo) setUserInfo(savedUserInfo);
+    if (savedUserInfo) {
+      setUserInfo(savedUserInfo);
+    }
   }, []);
 
+  // Save userInfo to local storage whenever it changes
   useEffect(() => {
     localStorage.setItem('checkoutUserInfo', JSON.stringify(userInfo));
   }, [userInfo]);
 
+  // Function to apply coupon code
   const applyCoupon = () => {
     const code = couponCode.trim().toUpperCase();
     if (code === 'URBANTALES' || code === 'AJ001') {
+      // Apply 20% discount on (subtotal + delivery charge)
       setDiscount((subtotal + 50) * 0.2);
       alert('✅ Coupon Applied: 20% discount');
     } else {
@@ -76,74 +100,89 @@ const SecureCheckout = () => {
     }
   };
 
+  // Handle payment method selection
   const handlePaymentSelect = (e) => {
     setSelectedPayment(e.target.value);
-    setIsUpiVerified(false);
+    setIsUpiVerified(false); // Reset UPI verification on payment method change
   };
 
-  const discountedTotal = subtotal + 50 - discount;
-
+  // Function to save order details to localStorage and navigate
   const saveOrderDetailsAndNavigate = (paymentStatus) => {
     const orderDetails = {
-      orderId: `ORD-${Date.now()}`,
+      orderId: `ORD-${Date.now()}`, // Simple unique ID (for demonstration)
       name: userInfo.name,
-      mobile: userInfo.mobile,
+      mobile: userInfo.mobile, // Save mobile
       address: `${userInfo.address}, ${userInfo.city}, ${userInfo.state} - ${userInfo.pincode}`,
-      totalAmount: discountedTotal.toFixed(2),
-      paymentMethod: selectedPayment,
-      paymentStatus: paymentStatus,
+      totalAmount: discountedTotal.toFixed(2), // Ensure amount is formatted, rename to totalAmount for clarity
+      paymentMethod: selectedPayment, // Save the raw selectedPayment value
+      paymentStatus: paymentStatus, // "Successful" or "Pending" etc.
       instructions: instructions,
-      orderDate: new Date().toLocaleString()
+      orderDate: new Date().toLocaleString() // Current date and time
     };
+    // Save these details to a new key 'lastPlacedOrder'
     localStorage.setItem('lastPlacedOrder', JSON.stringify(orderDetails));
-    navigate('/orderconfirmed');
+    navigate('/orderconfirmed'); // Navigate to the order confirmation page
   };
 
+  // Handle Razorpay (and COD) payment initiation
   const handleRazorpayPayment = async () => {
+    // Validate address fields before proceeding
     if (!isAddressComplete) {
       alert('Please fill in all address details before proceeding with payment.');
-      setIsEditingAddress(true);
+      setIsEditingAddress(true); // Open address editing if fields are missing
       return;
     }
+
+    // Handle Cash on Delivery (COD) payment
     if (selectedPayment === 'cod') {
       alert('✅ Cash on Delivery selected! Your order will be confirmed.');
-      saveOrderDetailsAndNavigate('Pending');
+      saveOrderDetailsAndNavigate('Pending'); // For COD, payment is pending until delivery
       return;
     }
+
+    // Handle online payments via Razorpay
     try {
-      const totalAmountInPaise = Math.round(discountedTotal * 100);
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/razorpay/order`, {
+      const totalAmountInPaise = Math.round(discountedTotal * 100); // Razorpay expects amount in paise
+
+      // Request order creation from your backend
+      const res = await fetch('http://localhost:3000/api/razorpay/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: totalAmountInPaise })
       });
+
       if (!res.ok) {
         const errorData = await res.json();
-        console.error('❌ Razorpay backend error:', errorData);
-        throw new Error(`Backend error: ${errorData.error || res.statusText}`);
+        throw new Error(`Backend error creating Razorpay order: ${errorData.message || res.statusText}`);
       }
+
       const orderData = await res.json();
+
+      // Razorpay options for the payment popup
       const options = {
-        key: 'rzp_test_QMG1XV6hszJZlA',
-        amount: orderData.amount,
+        key: 'rzp_test_QMG1XV6hszJZlA', // Your Razorpay Key ID from environment variables or config
+        amount: orderData.amount, // Amount received from your backend
         currency: orderData.currency,
         name: 'UrbanTales',
         description: 'Order Payment',
-        order_id: orderData.id,
+        order_id: orderData.id, // Order ID from your backend
         handler: function (response) {
+          // This function executes on successful payment
           alert('✅ Payment successful! Your order has been placed.');
-          saveOrderDetailsAndNavigate('Successful');
+          saveOrderDetailsAndNavigate('Successful'); // Save details and navigate to confirmation
         },
         prefill: {
           name: userInfo.name,
-          email: 'customer@example.com',
+          email: 'customer@example.com', // Replace with actual user email if available
           contact: userInfo.mobile
         },
         theme: {
-          color: '#070A52'
+          color: '#070A52' // Custom theme color
         },
-        image: 'https://seeklogo.com/images/R/razorpay-logo-B4B31B7918-seeklogo.com.png'
+        image: 'https://seeklogo.com/images/R/razorpay-logo-B4B31B7918-seeklogo.com.png' // Your company logo
       };
+
+      // Create and open the Razorpay payment instance
       const razor = new window.Razorpay(options);
       razor.open();
     } catch (err) {
@@ -152,6 +191,7 @@ const SecureCheckout = () => {
     }
   };
 
+  // Show loading spinner while component is initializing
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen bg-white">
@@ -160,9 +200,13 @@ const SecureCheckout = () => {
     );
   }
 
+  // Calculate the total amount after discount and delivery charges
+  const discountedTotal = subtotal + 50 - discount; // Assuming 50 is a fixed delivery charge
+
   return (
     <div className="bg-gray-200 text-gray-800 min-h-screen flex flex-col justify-between">
       <Navbar />
+
       <div className="flex-grow">
         <header className="bg-white flex justify-between items-center px-6 py-4 shadow">
           <div className="text-xl font-bold text-[#070A52]">Checkout</div>
@@ -438,6 +482,7 @@ const SecureCheckout = () => {
           </aside>
         </main>
       </div>
+
       <Footer />
     </div>
   );

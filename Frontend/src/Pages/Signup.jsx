@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../Components/Navbar";
 import Footer from "../Components/Footer";
 
+const BASE_API_URL =
+  import.meta.env.VITE_BACKEND_API_URL || "http://localhost:3000";
 
 const Signup = () => {
   const [formData, setFormData] = useState({
@@ -33,7 +35,7 @@ const Signup = () => {
 
     try {
       const { data } = await axios.post(
-        `${import.meta.env.VITE_API_URL}/users/signup`,
+        `${BASE_API_URL}/api/users/signup`,
         formData
       );
 
